@@ -1,0 +1,32 @@
+{
+    "name": "iceberg-sink",
+    "config": {
+        "connector.class": "org.apache.iceberg.connect.IcebergSinkConnector",
+        "tasks.max": "1",
+        "topics": "sites",
+        "iceberg.catalog.type": "rest",
+        "iceberg.catalog.uri": "https://s3tables.us-east-1.amazonaws.com/iceberg",
+        "iceberg.catalog.warehouse": "arn:aws:s3tables:us-east-1:XX:bucket/soumilshah-dev",
+        "iceberg.catalog.client.region": "us-east-1",
+        "iceberg.catalog.rest.signing-region": "us-east-1",
+        "iceberg.catalog.rest.signing-name": "s3tables",
+        "iceberg.catalog.rest.sigv4-enabled": "true",
+        "iceberg.catalog.io-impl": "org.apache.iceberg.aws.s3.S3FileIO",
+        "iceberg.tables.dynamic-enabled": "true",
+        "iceberg.tables.route-field": "table_name",
+        "iceberg.tables.auto-create-enabled": "true",
+        "iceberg.tables.evolve-schema-enabled": "true",
+        "iceberg.tables.upsert-mode-enabled": "false",
+        "iceberg.control.topic": "iceberg-connector-control-v1",
+        "iceberg.control.commit.interval-ms": "60000",
+        "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+        "key.converter.schemas.enable": "false",
+        "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+        "value.converter.schemas.enable": "false",
+        "errors.log.enable": "true",
+        "transforms": "addNamespace",
+        "transforms.addNamespace.type": "com.example.kafka.transforms.PrependNamespace",
+        "transforms.addNamespace.field": "site_id",
+        "transforms.addNamespace.prefix": "my_database."
+    }
+}
