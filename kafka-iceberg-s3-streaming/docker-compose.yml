@@ -77,8 +77,9 @@ services:
       KAFKA_CLUSTERS_0_KAFKACONNECT_1_ADDRESS: http://kafka-connect:8083
       DYNAMIC_CONFIG_ENABLED: 'true'
 
+  # Iceberg JARs are built for Java 17 (class 61); 7.3/7.6 images ship Java 11. Use 7.7+ for Zulu 17.
   connect:
-    image: confluentinc/cp-kafka-connect-base:7.3.0
+    image: confluentinc/cp-kafka-connect-base:7.7.0
     container_name: connect
     networks:
       - iceberg_net
@@ -89,10 +90,13 @@ services:
     volumes:
       - ./kafka-connect:/usr/share/confluent-hub-components/iceberg-kafka-connect
       - ./custom-smt/target/kafka-connect-transforms-1.0-SNAPSHOT-jar-with-dependencies.jar:/usr/share/java/kafka-connect/custom-smt.jar
+      # file:/ warehouse: Hadoop util loads LocalFileSystem on the worker (app) classpath, not the plugin
+      - ./kafka-connect/iceberg-kafka-connect-runtime-844a0ab/lib/hadoop-common-3.4.3.jar:/usr/share/java/kafka/hadoop-common-3.4.3.jar
+      - ./iceberg-warehouse:/var/iceberg-warehouse
     environment:
       CONNECT_PLUGIN_PATH: "/usr/share/java,/usr/share/java/kafka-connect,/usr/share/confluent-hub-components/iceberg-kafka-connect"
       AWS_ACCESS_KEY_ID: XX
-      AWS_SECRET_ACCESS_KEY: XX
+      AWS_SECRET_ACCESS_KEY: X
       AWS_REGION: us-east-1
       CONNECT_BOOTSTRAP_SERVERS: broker:9092
       CONNECT_REST_ADVERTISED_HOST_NAME: connect
@@ -102,7 +106,6 @@ services:
       CONNECT_STATUS_STORAGE_TOPIC: _kafka-connect-status
       CONNECT_KEY_CONVERTER: org.apache.kafka.connect.storage.StringConverter
       CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
-      CONNECT_VALUE_CONVERTER_SCHEMA_REGISTRY_URL: http://schema-registry:8081
       CONNECT_LOG4J_ROOT_LOGLEVEL: INFO
       CONNECT_LOG4J_LOGGERS: org.apache.kafka.connect.runtime.rest=WARN,org.reflections=ERROR
       CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: '1'
@@ -110,17 +113,6 @@ services:
       CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: '1'
       CONNECT_LOG4J_APPENDER_STDOUT_LAYOUT_CONVERSIONPATTERN: '[%d] %p %X{connector.context}%m
         (%c:%L)%n'
-    command:
-      - bash
-      - -c
-      - |
-        echo "Installing connector plugins"
-        mkdir -p /usr/share/confluent-hub-components/
-        confluent-hub install --no-prompt --component-dir /usr/share/confluent-hub-components/ tabular/iceberg-kafka-connect:0.6.5
-        echo "Launching Kafka Connect worker"
-        /etc/confluent/docker/run & 
-        sleep infinity
-
 
   python:
     image: python:3.11-slim

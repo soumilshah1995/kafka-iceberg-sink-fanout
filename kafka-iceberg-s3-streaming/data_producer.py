@@ -18,6 +18,37 @@ SITE_WEIGHTS = [0.6, 0.3, 0.08, 0.02]
 
 class DataGenerator(object):
     @staticmethod
+    def nested_variant_blob(site_or_order="site"):
+        """
+        One JSON object with nested maps/lists/mixed types — map this column
+        to VARIANT in Iceberg to exercise Kafka Connect RecordConverter
+        (see apache/iceberg#15283, VARIANT in sink).
+        """
+        return {
+            "schema_version": 1,
+            "kind": site_or_order,
+            "user": {
+                "id": str(uuid.uuid4())[:12],
+                "labels": [faker.word() for _ in range(random.randint(1, 3))],
+                "prefs": {
+                    "theme": random.choice(["light", "dark"]),
+                    "notify": random.choice([True, False]),
+                },
+            },
+            "line_items": [
+                {
+                    "sku": faker.bothify(text="??-###").upper(),
+                    "qty": random.randint(1, 5),
+                    "unit_price": str(round(random.uniform(1.0, 99.99), 2)),
+                }
+                for _ in range(random.randint(1, 2))
+            ],
+            "scores": {f"k{i}": random.randint(0, 100) for i in range(2)},
+            "at": datetime.now().isoformat(),
+            "note": None if random.random() < 0.2 else faker.sentence(nb_words=4),
+        }
+
+    @staticmethod
     def get_site_data():
         site_id = random.choices(SITE_IDS, weights=SITE_WEIGHTS, k=1)[0]
         # Prepend default. namespace to site_id to form full Iceberg table identifier
@@ -28,7 +59,9 @@ class DataGenerator(object):
             "region": faker.state(),
             "city": faker.city(),
             "created_at": datetime.now().isoformat(),
-            "ts": str(datetime.now().timestamp())
+            "ts": str(datetime.now().timestamp()),
+            # single nested field for VARIANT sink tests
+            "event_variant": DataGenerator.nested_variant_blob("site"),
         }
         return site_data
 
@@ -41,7 +74,8 @@ class DataGenerator(object):
             "order_value": str(random.randint(10, 1000)),
             "priority": random.choice(["LOW", "MEDIUM", "HIGH"]),
             "order_date": faker.date_between(start_date='-30d', end_date='today').strftime('%Y-%m-%d'),
-            "ts": str(datetime.now().timestamp())
+            "ts": str(datetime.now().timestamp()),
+            "event_variant": DataGenerator.nested_variant_blob("order"),
         }
         return order_data
 

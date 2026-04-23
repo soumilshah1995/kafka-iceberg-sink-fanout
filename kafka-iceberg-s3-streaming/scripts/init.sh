@@ -3,8 +3,9 @@
 # Exit on any error
 set -e
 
-# Set the target directory for the Kafka Connect JAR and connector files
-TARGET_DIR="/Users/soumilshah/IdeaProjects/icebergpython/kafka-iceberg-s3-streaming/kafka-connect"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# kafka-connect/ sits next to scripts/ under kafka-iceberg-s3-streaming
+TARGET_DIR="$(cd "$SCRIPT_DIR/../kafka-connect" && pwd)"
 
 echo "========================================================="
 echo "Starting Iceberg Kafka Connect build process..."
@@ -22,14 +23,17 @@ rm -rf iceberg *.jar *.zip lib
 
 # Create and run build container
 echo "Creating build container and building Iceberg..."
-docker run -it --name iceberg-build -v "$TARGET_DIR":/workspace eclipse-temurin:17-jdk bash -c '
+# No -t: works without a TTY (CI, Cursor agent). if/failure path works (set -e does not exit inside if test).
+if docker run --name iceberg-build -v "$TARGET_DIR":/workspace eclipse-temurin:17-jdk bash -c '
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
     cd /workspace &&
     echo "Installing dependencies..." &&
-    apt-get update &&
-    apt-get install -y git unzip wget &&
+    apt-get update -qq &&
+    apt-get install -y -qq git unzip wget &&
     echo "Installing Gradle..." &&
-    wget https://services.gradle.org/distributions/gradle-8.14.3-bin.zip &&
-    unzip gradle-8.14.3-bin.zip -d /opt &&
+    wget -q https://services.gradle.org/distributions/gradle-8.14.3-bin.zip &&
+    unzip -q gradle-8.14.3-bin.zip -d /opt &&
     export PATH=/opt/gradle-8.14.3/bin:$PATH &&
     echo "Cloning Iceberg repository..." &&
     git clone --depth 1 https://github.com/apache/iceberg.git &&
@@ -43,25 +47,22 @@ docker run -it --name iceberg-build -v "$TARGET_DIR":/workspace eclipse-temurin:
     cd /workspace &&
     for zip in iceberg-kafka-connect-runtime-*.zip; do
         if [ -f "$zip" ]; then
-            unzip -o "$zip"
+            unzip -o -q "$zip"
             rm "$zip"
         fi
     done &&
     echo "Cleaning up..." &&
     rm -rf iceberg gradle-*.zip
-'
-
-# Check if build was successful
-if [ $? -eq 0 ]; then
+'; then
     echo "========================================================="
     echo "Build completed successfully!"
     echo "Cleaning up build container..."
-    docker rm iceberg-build
+    docker rm iceberg-build 2>/dev/null || true
 
     echo "Available artifacts in $TARGET_DIR:"
     ls -la "$TARGET_DIR"
     echo -e "\nConnector library files in $TARGET_DIR/lib:"
-    ls -la "$TARGET_DIR/lib"
+    ls -la "$TARGET_DIR/lib" 2>/dev/null || true
 
     echo "========================================================="
     echo "Setup completed! Connector files are available in:"
@@ -69,6 +70,6 @@ if [ $? -eq 0 ]; then
 else
     echo "========================================================="
     echo "Build failed!"
-    docker rm iceberg-build
+    docker rm -f iceberg-build 2>/dev/null || true
     exit 1
 fi

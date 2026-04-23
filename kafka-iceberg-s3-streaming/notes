@@ -1,0 +1,18 @@
+
+
+
+ Kafka Connect base (docker compose maps connect → localhost:8084)
+export CONNECT=http://localhost:8084
+
+# Pause connector (stop consuming; keeps config & offsets)
+curl -sS -X PUT "$CONNECT/connectors/iceberg-sink/pause"
+
+# Resume connector (start consuming again)
+curl -sS -X PUT "$CONNECT/connectors/iceberg-sink/resume"
+
+# Status
+curl -sS "$CONNECT/connectors/iceberg-sink/status" | jq .
+
+# Optional: delete connector entirely (recreate with ./scripts/register-sink.sh)
+curl -sS -X DELETE "$CONNECT/connectors/iceberg-sink"
+
